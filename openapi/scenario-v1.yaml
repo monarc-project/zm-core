@@ -11,6 +11,83 @@ servers:
 security:
   - monarcToken: []
 paths:
+  /migration-preview/auth/issue:
+    post:
+      operationId: issueMigrationPreviewSession
+      summary: Issue a development-only source-bound migration preview credential
+      description: Separate preview audience and purpose; never grants ordinary Scenario authority. Source must remain an active asset analysis with direct full-analysis read permission.
+      security: [{monarcToken: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MigrationPreviewHandoffIssue'}}}}
+      responses:
+        '200': {description: Preview issue succeeded, content: {application/json: {schema: {$ref: '#/components/schemas/LegacyHandoffIssueResponse'}}}}
+        '401': {description: Expired, replayed, wrong-purpose or invalid credential.}
+        '403': {description: Source read access denied.}
+        '404': {description: Development preview is disabled.}
+  /migration-preview/auth/consume:
+    post:
+      operationId: consumeMigrationPreviewSession
+      summary: Consume a development-only source-bound migration preview credential
+      description: Separate preview audience and purpose; never grants ordinary Scenario authority. Source must remain an active asset analysis with direct full-analysis read permission.
+      security: [{scenarioBridgeService: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MigrationPreviewHandoffConsume'}}}}
+      responses:
+        '200': {description: Preview consume succeeded, content: {application/json: {schema: {$ref: '#/components/schemas/MigrationPreviewSession'}}}}
+        '401': {description: Expired, replayed, wrong-purpose or invalid credential.}
+        '403': {description: Source read access denied.}
+        '404': {description: Development preview is disabled.}
+  /migration-preview/auth/resolve:
+    post:
+      operationId: resolveMigrationPreviewSession
+      summary: Resolve a development-only source-bound migration preview credential
+      description: Separate preview audience and purpose; never grants ordinary Scenario authority. Source must remain an active asset analysis with direct full-analysis read permission.
+      security: [{scenarioBridgeService: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ScenarioSessionReference'}}}}
+      responses:
+        '200': {description: Preview resolve succeeded, content: {application/json: {schema: {$ref: '#/components/schemas/MigrationPreviewIdentity'}}}}
+        '401': {description: Expired, replayed, wrong-purpose or invalid credential.}
+        '403': {description: Source read access denied.}
+        '404': {description: Development preview is disabled.}
+  /migration-preview/auth/revoke:
+    post:
+      operationId: revokeMigrationPreviewSession
+      summary: Revoke a development-only source-bound migration preview credential
+      description: Separate preview audience and purpose; never grants ordinary Scenario authority. Source must remain an active asset analysis with direct full-analysis read permission.
+      security: [{scenarioBridgeService: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ScenarioSessionReference'}}}}
+      responses:
+        '200': {description: Preview revoke succeeded}
+        '401': {description: Expired, replayed, wrong-purpose or invalid credential.}
+        '403': {description: Source read access denied.}
+        '404': {description: Development preview is disabled.}
+  /anrs/{anrId}/migration-preview/source:
+    get:
+      operationId: getMigrationPreviewInventory
+      summary: Read bounded source asset hierarchy and risk scope metadata
+      description: Read-only repeatable-read extraction. Limited to 2000 assets, 10000 source risks and 200 selected risks per proposal. Evidence remains in the analysis language. Preview purpose is required for delegated sessions. A normal MONARC reader may also use this development-only endpoint. No migration plan, source history, target or KB is written.
+      security: [{monarcToken: []}, {scenarioBridgeService: [], scenarioSession: []}]
+      parameters: [{$ref: '#/components/parameters/AnrId'}]
+      responses:
+        '200': {description: Authorised inventory without detailed risk evidence, content: {application/json: {schema: {$ref: '#/components/schemas/MigrationPreviewSource'}}}}
+        '401': {description: Missing or expired authentication.}
+        '403': {description: Direct source read access required.}
+        '404': {description: Preview is disabled or source is unavailable.}
+        '409': {description: Source content changed; retain visible decisions until explicit refresh.}
+        '422': {description: Invalid references, scope, hierarchy or extraction limits.}
+  /anrs/{anrId}/migration-preview/proposal:
+    post:
+      operationId: proposeMigrationPreview
+      summary: Revalidate and propose only the selected source evidence without persistence
+      description: Read-only repeatable-read extraction. Limited to 2000 assets, 10000 source risks and 200 selected risks per proposal. Evidence remains in the analysis language. Preview purpose is required for delegated sessions. A normal MONARC reader may also use this development-only endpoint. No migration plan, source history, target or KB is written.
+      security: [{monarcToken: []}, {scenarioBridgeService: [], scenarioSession: []}]
+      parameters: [{$ref: '#/components/parameters/AnrId'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MigrationPreviewProposalRequest'}}}}
+      responses:
+        '200': {description: Authorised selected evidence and deterministic non-persisted candidates, content: {application/json: {schema: {$ref: '#/components/schemas/MigrationPreviewProposal'}}}}
+        '401': {description: Missing or expired authentication.}
+        '403': {description: Direct source read access required.}
+        '404': {description: Preview is disabled or source is unavailable.}
+        '409': {description: Source content changed; retain visible decisions until explicit refresh.}
+        '422': {description: Invalid references, scope, hierarchy or extraction limits.}
   /health:
     get:
       operationId: getScenarioHealth
@@ -1083,6 +1160,121 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    MigrationPreviewHandoffIssue:
+      type: object
+      additionalProperties: false
+      required: [anrId, nonce, returnPath]
+      properties:
+        anrId: {type: integer, minimum: 1}
+        nonce: {type: string, minLength: 16, maxLength: 256}
+        returnPath: {type: string, enum: [/scenario/migration-preview/source]}
+    MigrationPreviewHandoffConsume:
+      type: object
+      additionalProperties: false
+      required: [code, nonce, audience]
+      properties:
+        code: {type: string, minLength: 64, maxLength: 64}
+        nonce: {type: string, minLength: 16, maxLength: 256}
+        audience: {type: string, enum: [scenario-migration-preview]}
+    MigrationPreviewIdentity:
+      type: object
+      required: [subject, anrId, office, expiresAt, purpose]
+      properties:
+        subject: {type: string}
+        anrId: {type: integer, minimum: 1}
+        office: {type: string, enum: [frontoffice]}
+        expiresAt: {type: integer, format: int64}
+        purpose: {type: string, enum: [migration-preview]}
+    MigrationPreviewSession:
+      allOf:
+        - $ref: '#/components/schemas/MigrationPreviewIdentity'
+        - type: object
+          required: [session]
+          properties:
+            session: {type: string, description: Opaque BFF-only preview credential in a separate HttpOnly cookie.}
+    MigrationPreviewScope:
+      type: object
+      additionalProperties: false
+      required: [assetKeys, excludedRiskKeys, kind, evaluation]
+      properties:
+        assetKeys: {type: array, maxItems: 2000, description: Explicit selected asset-instance memberships including selected descendants; a parent alone does not override a deselected child., items: {type: string, maxLength: 80}}
+        excludedRiskKeys: {type: array, maxItems: 10000, items: {type: string, maxLength: 80}}
+        kind: {type: string, enum: [all, information, operational]}
+        evaluation: {type: string, enum: [all, evaluated, unevaluated]}
+    MigrationPreviewProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [fingerprint, scope]
+      properties:
+        fingerprint: {type: string, minLength: 64, maxLength: 64}
+        scope: {$ref: '#/components/schemas/MigrationPreviewScope'}
+    MigrationPreviewAsset:
+      type: object
+      required: [key, label, kind, riskKeys, children]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        kind: {type: string, enum: [primary, secondary]}
+        riskKeys: {type: array, items: {type: string}}
+        children: {type: array, items: {$ref: '#/components/schemas/MigrationPreviewAsset'}}
+    MigrationPreviewRisk:
+      type: object
+      required: [key, kind, title, assetPath, legacy]
+      description: Inventory omits narrative/owner/control/recommendation/score evidence. Selection includes original-language evidence and raw legacy inputs; scores never become target assessments.
+      properties:
+        key: {type: string}
+        kind: {type: string, enum: [information, operational]}
+        title: {type: string}
+        assetPath: {type: string}
+        branch: {type: string}
+        narrative: {type: string}
+        owner: {type: string, nullable: true}
+        riskSource: {type: string}
+        cause: {type: string}
+        threat: {type: string}
+        vulnerability: {type: string}
+        event: {type: string}
+        consequence: {type: string}
+        subjects: {type: array, items: {type: object, additionalProperties: true}}
+        controls: {type: array, items: {type: object, additionalProperties: true}}
+        recommendations: {type: array, items: {type: object, additionalProperties: true}}
+        warnings: {type: array, items: {type: string}}
+        legacy: {type: object, additionalProperties: true}
+    MigrationPreviewSource:
+      type: object
+      required: [schemaVersion, key, title, languageCode, capturedAt, fingerprint, mappingRuleVersion, assets, risks, groups, projection, limits]
+      properties:
+        schemaVersion: {type: integer, enum: [1]}
+        key: {type: string}
+        title: {type: string}
+        languageCode: {type: string}
+        capturedAt: {type: string, format: date-time}
+        fingerprint: {type: string, minLength: 64, maxLength: 64}
+        mappingRuleVersion: {type: string, enum: [asset-evidence-v1]}
+        projection: {type: string, enum: [inventory, selection]}
+        assets: {type: array, items: {$ref: '#/components/schemas/MigrationPreviewAsset'}}
+        risks: {type: array, items: {$ref: '#/components/schemas/MigrationPreviewRisk'}}
+        groups: {type: array, maxItems: 0, items: {type: object}}
+        legacyCriteria: {type: object, additionalProperties: true}
+        limits: {type: object, additionalProperties: {type: integer}}
+    MigrationPreviewProposal:
+      type: object
+      required: [source, mappingRuleVersion, candidates]
+      properties:
+        source: {$ref: '#/components/schemas/MigrationPreviewSource'}
+        mappingRuleVersion: {type: string}
+        candidates:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [key, members, fields, provenance, uncertainty]
+            properties:
+              key: {type: string}
+              members: {type: array, items: {$ref: '#/components/schemas/MigrationPreviewRisk'}}
+              fields: {type: object, additionalProperties: true}
+              provenance: {type: object, additionalProperties: {type: string}}
+              uncertainty: {type: string, enum: [business_narrative_review_required]}
     PackageSourceType:
       type: string
       enum: [asset, asset-type, threat, vulnerability, referential, control, risk-source]
