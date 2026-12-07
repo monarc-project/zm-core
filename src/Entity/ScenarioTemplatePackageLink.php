@@ -10,13 +10,10 @@ namespace Monarc\Core\Entity;
 use Doctrine\ORM\Mapping as ORM;
 use InvalidArgumentException;
 
-/**
- * @ORM\Table(name="scenario_catalog_template_package_links", uniqueConstraints={
- *     @ORM\UniqueConstraint(name="scenario_package_source", columns={"template_id", "source_type", "source_identity"}),
- *     @ORM\UniqueConstraint(name="scenario_package_position", columns={"template_id", "position"})
- * })
- * @ORM\Entity
- */
+#[ORM\Table(name: 'scenario_catalog_template_package_links')]
+#[ORM\UniqueConstraint(name: 'scenario_package_source', columns: ['template_id', 'source_type', 'source_identity'])]
+#[ORM\UniqueConstraint(name: 'scenario_package_position', columns: ['template_id', 'position'])]
+#[ORM\Entity]
 class ScenarioTemplatePackageLink
 {
     public const SOURCE_TYPE_ASSET = 'asset';
@@ -47,26 +44,24 @@ class ScenarioTemplatePackageLink
         self::SOURCE_TYPE_RISK_SOURCE,
     ];
 
-    /**
-     * @ORM\Id
-     * @ORM\GeneratedValue(strategy="IDENTITY")
-     * @ORM\Column(name="id", type="bigint", options={"unsigned": true})
-     */
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'IDENTITY')]
+    #[ORM\Column(name: 'id', type: 'bigint', options: ['unsigned' => true])]
     protected ?string $id = null;
 
-    /** @ORM\Column(name="template_id", type="integer", options={"unsigned": true}) */
+    #[ORM\Column(name: 'template_id', type: 'integer', options: ['unsigned' => true])]
     protected int $templateId;
 
-    /** @ORM\Column(name="source_type", type="string", length=30) */
+    #[ORM\Column(name: 'source_type', type: 'string', length: 30)]
     protected string $sourceType;
 
-    /** @ORM\Column(name="source_identity", type="string", length=36) */
+    #[ORM\Column(name: 'source_identity', type: 'string', length: 36)]
     protected string $sourceIdentity;
 
-    /** @ORM\Column(name="guidance", type="text", nullable=true) */
+    #[ORM\Column(name: 'guidance', type: 'text', nullable: true)]
     protected ?string $guidance = null;
 
-    /** @ORM\Column(name="position", type="integer", options={"unsigned": true}) */
+    #[ORM\Column(name: 'position', type: 'integer', options: ['unsigned' => true])]
     protected int $position;
 
     public function getId(): ?string

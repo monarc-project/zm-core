@@ -135,7 +135,7 @@ final class TemplatePackageTableTest extends TestCase
         self::assertSame(['threat'], array_column($catalog->findTemplatePackage(1), 'type'));
     }
 
-    public function unsupportedPackageValues(): array
+    public static function unsupportedPackageValues(): array
     {
         return [
             ['recommendation'],
