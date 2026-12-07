@@ -14,9 +14,9 @@ use RuntimeException;
 /** Metadata and per-class SQL comparison, with known legacy schema errors kept explicit. */
 final class MappingSnapshot
 {
-    public static function capture(EntityManagerInterface $manager): array
+    public static function capture(EntityManagerInterface $manager, ?array $metadata = null): array
     {
-        $metadata = $manager->getMetadataFactory()->getAllMetadata();
+        $metadata ??= $manager->getMetadataFactory()->getAllMetadata();
         $errors = (new \Doctrine\ORM\Tools\SchemaValidator($manager))->validateMapping();
         if ($errors !== []) {
             throw new RuntimeException(json_encode($errors, JSON_THROW_ON_ERROR));
