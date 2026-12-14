@@ -8,6 +8,8 @@
 namespace Monarc\Core\Service;
 
 use Symfony\Component\Mailer\Transport;
+use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
+use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
@@ -37,6 +39,13 @@ class MailService
 
     private function createTransport(): TransportInterface
     {
+        if ($this->smtpOptions === []) {
+            // Preserve the local Postfix relay used before the Symfony migration, without automatic STARTTLS.
+            $stream = (new SocketStream())->setHost('localhost')->setPort(25)->disableTls();
+
+            return new SmtpTransport($stream);
+        }
+
         $connectionConfig = $this->smtpOptions['connection_config'] ?? [];
         $host = $this->smtpOptions['host'] ?? 'localhost';
         $port = (int) ($this->smtpOptions['port'] ?? 25);
